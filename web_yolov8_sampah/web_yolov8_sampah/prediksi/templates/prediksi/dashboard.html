@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-[#070a13]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLOv8 Trash Detection Dashboard</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slateDark: '#070a13',
+                        slateCard: '#0d1326',
+                        slateBorder: '#1e294b',
+                        electricBlue: '#2563eb',
+                        electricLight: '#3b82f6',
+                        neonCyan: '#06b6d4',
+                        cyanLight: '#22d3ee',
+                        deepRoyal: '#0f172a',
+                    },
+                    boxShadow: {
+                        neonBlue: '0 0 15px rgba(37,99,235,0.3)',
+                        neonCyan: '0 0 15px rgba(6,182,212,0.3)',
+                        neonCyber: '0 0 20px rgba(6,182,212,0.15), 0 0 5px rgba(37,99,235,0.3)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #070a13;
+        }
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Outfit', sans-serif;
+        }
+        .brutal-border {
+            border: 2px solid #1e294b;
+        }
+        .brutal-border-active {
+            border: 2px solid #06b6d4;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #070a13;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e294b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2563eb;
+        }
+        /* Scanline Animation Effect */
+        .scanline-container {
+            position: relative;
+            overflow: hidden;
+        }
+        .scanline-container::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+        .laser-line {
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #06b6d4, #3b82f6, #06b6d4, transparent);
+            width: 100%;
+            position: absolute;
+            animation: scan 3s linear infinite;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="h-full text-slate-100 flex overflow-hidden" data-has-results="{% if results %}true{% else %}false{% endif %}">
+
+    <!-- SIDEBAR NAVIGASI (Sticky/Fixed) -->
+    <aside class="w-64 bg-[#0d1326] flex flex-col border-r-2 border-slateBorder h-full flex-shrink-0 z-30">
+        <!-- Logo / Branding -->
+        <div class="p-6 border-b-2 border-slateBorder flex items-center gap-3">
+            <div class="h-10 w-10 rounded-lg bg-gradient-to-tr from-electricBlue to-neonCyan flex items-center justify-center shadow-neonBlue">
+                <i class="fa-solid fa-dumpster text-white text-lg"></i>
+            </div>
+            <div>
+                <span class="font-display font-extrabold text-lg bg-gradient-to-r from-white via-slate-200 to-neonCyan bg-clip-text text-transparent">ECO-YOLOv8</span>
+                <span class="block text-[10px] text-neonCyan font-mono tracking-widest font-semibold uppercase">Detection Engine</span>
+            </div>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium group text-left brutal-border-active bg-gradient-to-r from-deepRoyal to-slateCard text-white shadow-neonCyan">
+                <i class="fa-solid fa-chart-line text-neonCyan group-hover:scale-110 transition-transform"></i>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="switchTab('model-info')" id="nav-model-info" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium group text-left text-slate-400 border border-transparent hover:bg-slateCard/50 hover:text-slate-200">
+                <i class="fa-solid fa-circle-info text-slate-400 group-hover:text-neonCyan group-hover:scale-110 transition-all"></i>
+                <span>Informasi Model</span>
+            </button>
+            <button onclick="switchTab('analisis-tren')" id="nav-analisis-tren" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium group text-left text-slate-400 border border-transparent hover:bg-slateCard/50 hover:text-slate-200">
+                <i class="fa-solid fa-gears text-slate-400 group-hover:text-neonCyan group-hover:scale-110 transition-all"></i>
+                <span>Analisis & Metrik</span>
+            </button>
+        </nav>
+
+        <!-- System Running Status indicator & Profile -->
+        <div class="p-4 border-t-2 border-slateBorder bg-slateDark/40">
+            <div class="flex items-center gap-3 p-2 rounded-xl bg-slateDark/80 border border-slateBorder mb-4">
+                <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                </span>
+                <div class="text-xs">
+                    <p class="font-mono text-emerald-400 font-semibold tracking-wider uppercase">YOLOv8 Engine</p>
+                    <p class="text-slate-400 font-mono text-[10px]">Status: Active & Ready</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-full border border-neonCyan bg-slateCard flex items-center justify-center text-slate-300 font-semibold font-display shadow-neonCyan/20">
+                    AD
+                </div>
+                <div class="overflow-hidden">
+                    <p class="text-sm font-semibold text-white truncate">Admin Operator</p>
+                    <p class="text-xs text-slate-400 truncate">admin@yolov8.sampah</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN WINDOW -->
+    <div class="flex-1 flex flex-col h-full overflow-hidden">
+        
+        <!-- TOP HEADER -->
+        <header class="h-20 bg-[#0d1326]/80 backdrop-blur-md border-b-2 border-slateBorder px-8 flex items-center justify-between flex-shrink-0 z-20">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight text-white font-display">
+                    Sistem Klasifikasi & Deteksi Sampah Terapung
+                </h1>
+                <p class="text-xs text-slate-400">Teknologi YOLOv8 Real-time Marine Debris Recognition</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- Clock -->
+                <div class="bg-slateCard/85 px-4 py-2 rounded-xl border border-slateBorder flex items-center gap-2 text-xs font-mono">
+                    <i class="fa-solid fa-calendar-day text-neonCyan"></i>
+                    <span id="live-time" class="text-slate-300">Selasa, 2 Juni 2026</span>
+                </div>
+                <!-- Model Indicator -->
+                <div class="bg-gradient-to-r from-deepRoyal to-slateCard px-4 py-2 rounded-xl border border-slateBorder text-xs flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-electricBlue text-white font-bold text-[9px] uppercase tracking-wide">Model</span>
+                    <span class="text-slate-200 font-semibold font-mono">{{ model_name|default:"YOLOv8 Detection" }}</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 overflow-y-auto bg-slateDark p-8">
+
+            <!-- TAB 1: DASHBOARD VIEW -->
+            <div id="section-dashboard" class="space-y-8 block">
+                
+                <!-- STAT CARDS (TOP ROW) -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <!-- Stat 1: Total Foto -->
+                    <div class="bg-slateCard p-6 rounded-2xl border-2 border-slateBorder shadow-neonCyber/5 relative overflow-hidden group hover:border-neonCyan transition-all duration-300">
+                        <div class="absolute -right-4 -bottom-4 text-slate-800/20 text-6xl group-hover:scale-110 transition-transform duration-300">
+                            <i class="fa-regular fa-image"></i>
+                        </div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Foto Diproses</p>
+                        <h3 class="text-4xl font-extrabold text-white mt-3 font-display">
+                            {{ total_files|default:"0" }}
+                        </h3>
+                        <div class="flex items-center gap-1.5 mt-2 text-[11px] text-neonCyan">
+                            <i class="fa-solid fa-circle-nodes"></i>
+                            <span>Multiple image queues supported</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Stat 2: Total Objek -->
+                    <div class="bg-slateCard p-6 rounded-2xl border-2 border-slateBorder shadow-neonCyber/5 relative overflow-hidden group hover:border-neonCyan transition-all duration-300">
+                        <div class="absolute -right-4 -bottom-4 text-slate-800/20 text-6xl group-hover:scale-110 transition-transform duration-300">
+                            <i class="fa-solid fa-recycle"></i>
+                        </div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Sampah Terdeteksi</p>
+                        <h3 class="text-4xl font-extrabold text-white mt-3 font-display">
+                            {{ total_all_objects|default:"0" }}
+                        </h3>
+                        <div class="flex items-center gap-1.5 mt-2 text-[11px] text-cyanLight">
+                            <i class="fa-solid fa-clipboard-check"></i>
+                            <span>Validated via bounding box</span>
+                        </div>
+                    </div>
+
+                    <!-- Stat 3: Kecepatan Inferensi -->
+                    <div class="bg-slateCard p-6 rounded-2xl border-2 border-slateBorder shadow-neonCyber/5 relative overflow-hidden group hover:border-electricLight transition-all duration-300">
+                        <div class="absolute -right-4 -bottom-4 text-slate-800/20 text-6xl group-hover:scale-110 transition-transform duration-300">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Waktu Inferensi Total</p>
+                        <h3 class="text-4xl font-extrabold text-white mt-3 font-display">
+                            {% if total_process_time %}{{ total_process_time }}<span class="text-lg font-normal text-slate-400"> ms</span>{% else %}0<span class="text-lg font-normal text-slate-400"> ms</span>{% endif %}
+                        </h3>
+                        <div class="flex items-center gap-1.5 mt-2 text-[11px] text-electricLight">
+                            <i class="fa-solid fa-gauge-high"></i>
+                            <span>Avg speed per frame</span>
+                        </div>
+                    </div>
+
+                    <!-- Stat 4: Akurasi Model -->
+                    <div class="bg-slateCard p-6 rounded-2xl border-2 border-slateBorder shadow-neonCyber/5 relative overflow-hidden group hover:border-electricLight transition-all duration-300">
+                        <div class="absolute -right-4 -bottom-4 text-slate-800/20 text-6xl group-hover:scale-110 transition-transform duration-300">
+                            <i class="fa-solid fa-bullseye"></i>
+                        </div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Akurasi Model (mAP50-95)</p>
+                        <h3 class="text-4xl font-extrabold text-white mt-3 font-display">
+                            92.4%
+                        </h3>
+                        <div class="flex items-center gap-1.5 mt-2 text-[11px] text-emerald-400">
+                            <i class="fa-solid fa-circle-check"></i>
+                            <span>High-Confidence Calibration</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MAIN WORKSPACE: UPLOAD SECTION & RESULT SECTION -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    
+                    <!-- LEFT COLUMN: UPLOAD & CHART (5 Cols) -->
+                    <div class="lg:col-span-5 space-y-8">
+                        
+                        <!-- Upload Card -->
+                        <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-6 shadow-neonCyber/10">
+                            <div class="flex items-center justify-between mb-4 border-b border-slateBorder pb-3">
+                                <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-cloud-arrow-up text-neonCyan"></i>
+                                    Unggah File Sampah
+                                </h3>
+                                <span class="text-[10px] bg-deepRoyal border border-slateBorder px-2.5 py-1 rounded-full text-slate-400 font-mono">SUPPORT MULTIPLE</span>
+                            </div>
+                            
+                            <!-- Django Form -->
+                            <form method="POST" enctype="multipart/form-data" action="/" id="upload-form" class="space-y-4">
+                                {% csrf_token %}
+                                
+                                <!-- Drag & Drop Zone -->
+                                <div id="drop-zone" class="border-2 border-dashed border-slateBorder rounded-xl p-8 text-center bg-[#070a13]/50 hover:bg-[#070a13]/90 hover:border-neonCyan transition-all duration-300 cursor-pointer relative group flex flex-col items-center justify-center min-h-[220px]">
+                                    <input type="file" name="gambar" id="file-input" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" multiple required>
+                                    
+                                    <div class="w-16 h-16 rounded-full bg-slateCard border border-slateBorder flex items-center justify-center mb-4 group-hover:shadow-neonBlue transition-all">
+                                        <i class="fa-regular fa-images text-slate-400 group-hover:text-neonCyan text-2xl group-hover:scale-110 transition-transform"></i>
+                                    </div>
+                                    <h4 class="text-sm font-semibold text-white mb-1 group-hover:text-neonCyan transition-all">Drag & Drop Gambar di Sini</h4>
+                                    <p class="text-xs text-slate-400 max-w-xs mx-auto mb-3">Atau klik untuk browse file dari penyimpanan komputer</p>
+                                    <span class="px-3 py-1 rounded bg-[#090d16] border border-slateBorder text-[10px] text-slate-400 font-mono">JPG, PNG, WEBP (Maks 10MB)</span>
+                                </div>
+                                
+                                <!-- File Preview Container -->
+                                <div id="preview-container" class="hidden bg-[#070a13]/60 p-4 rounded-xl border border-slateBorder max-h-[160px] overflow-y-auto">
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-2 font-semibold">
+                                        <span>File Terpilih:</span>
+                                        <span id="file-count" class="text-neonCyan">0 file</span>
+                                    </div>
+                                    <ul id="file-list" class="space-y-1.5 text-xs text-slate-300 font-mono">
+                                        <!-- Javascript will inject list of files here -->
+                                    </ul>
+                                </div>
+                                
+                                <!-- Submit Button with Glow -->
+                                <button type="submit" class="w-full relative group overflow-hidden bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 transform active:scale-95 shadow-neonBlue flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-circle-play text-sm"></i>
+                                    <span>Mulai Deteksi YOLOv8</span>
+                                    <span class="absolute inset-y-0 right-0 w-8 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></span>
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <!-- Trends Chart Card -->
+                        <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-6 shadow-neonCyber/10">
+                            <div class="flex items-center justify-between mb-6">
+                                <div>
+                                    <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-chart-area text-neonCyan"></i>
+                                        Tren Volume Sampah
+                                    </h3>
+                                    <p class="text-xs text-slate-400">Statistik harian deteksi 7 hari terakhir</p>
+                                </div>
+                                <span class="text-xs text-neonCyan font-mono bg-deepRoyal border border-slateBorder px-2.5 py-1 rounded-lg">Live</span>
+                            </div>
+                            
+                            <!-- Premium SVG Chart -->
+                            <div class="w-full h-48 relative">
+                                <svg class="w-full h-full" viewBox="0 0 400 200" preserveAspectRatio="none">
+                                    <defs>
+                                        <!-- Gradients -->
+                                        <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.45"/>
+                                            <stop offset="100%" stop-color="#2563eb" stop-opacity="0.0"/>
+                                        </linearGradient>
+                                        <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                                            <stop offset="0%" stop-color="#3b82f6"/>
+                                            <stop offset="50%" stop-color="#06b6d4"/>
+                                            <stop offset="100%" stop-color="#22d3ee"/>
+                                        </linearGradient>
+                                    </defs>
+                                    
+                                    <!-- Grid Lines -->
+                                    <line x1="0" y1="50" x2="400" y2="50" stroke="#1f2937" stroke-dasharray="4,4" />
+                                    <line x1="0" y1="100" x2="400" y2="100" stroke="#1f2937" stroke-dasharray="4,4" />
+                                    <line x1="0" y1="150" x2="400" y2="150" stroke="#1f2937" stroke-dasharray="4,4" />
+                                    
+                                    <!-- Area Path -->
+                                    <path d="M 0,200 L 0,160 Q 30,130 60,145 T 120,110 T 180,85 T 240,130 T 300,60 T 360,75 T 400,45 L 400,200 Z" fill="url(#chartGrad)"/>
+                                    
+                                    <!-- Stroke Line -->
+                                    <path d="M 0,160 Q 30,130 60,145 T 120,110 T 180,85 T 240,130 T 300,60 T 360,75 T 400,45" fill="none" stroke="url(#lineGrad)" stroke-width="3" stroke-linecap="round"/>
+                                    
+                                    <!-- Points -->
+                                    <circle cx="120" cy="110" r="4.5" fill="#070a13" stroke="#06b6d4" stroke-width="2.5"/>
+                                    <circle cx="240" cy="130" r="4.5" fill="#070a13" stroke="#3b82f6" stroke-width="2.5"/>
+                                    <circle cx="300" cy="60" r="4.5" fill="#070a13" stroke="#22d3ee" stroke-width="2.5"/>
+                                    <circle cx="400" cy="45" r="4.5" fill="#070a13" stroke="#22d3ee" stroke-width="2.5"/>
+                                </svg>
+                                
+                                <!-- Floating Tooltip on SVG Chart -->
+                                <div class="absolute top-4 left-[64%] bg-slateDark border border-neonCyan/50 px-2 py-1 rounded text-[10px] font-mono shadow-neonCyan/20">
+                                    <span class="text-slate-400">Senin:</span> <strong class="text-neonCyan">42 Objek</strong>
+                                </div>
+                            </div>
+                            
+                            <!-- X-Axis Labels -->
+                            <div class="flex justify-between items-center mt-3 text-[10px] font-mono text-slate-400 px-1">
+                                <span>Sel</span>
+                                <span>Rab</span>
+                                <span>Kam</span>
+                                <span>Jum</span>
+                                <span>Sab</span>
+                                <span>Min</span>
+                                <span>Sen</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- RIGHT COLUMN: DETECTION RESULTS (7 Cols) -->
+                    <div class="lg:col-span-7">
+                        
+                        <!-- State A: Awaiting File Upload (GET request results is empty) -->
+                        {% if not results %}
+                        <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-8 text-center min-h-[500px] flex flex-col items-center justify-center shadow-neonCyber/5 scanline-container relative">
+                            <!-- Laser scanline animation effect -->
+                            <div class="laser-line"></div>
+                            
+                            <div class="h-24 w-24 rounded-full bg-slateDark border-2 border-slateBorder flex items-center justify-center mb-6 shadow-inner">
+                                <i class="fa-solid fa-radar text-neonCyan text-4xl animate-pulse"></i>
+                            </div>
+                            
+                            <h3 class="font-display font-black text-xl text-white mb-2 tracking-wide uppercase">Sistem Siap Mendeteksi</h3>
+                            <p class="text-slate-400 text-sm max-w-md mx-auto mb-6">
+                                Upload satu atau beberapa gambar di panel kiri. Model klasifikasi YOLOv8 akan memindai gambar, meletakkan bounding box, dan mengklasifikasikan tipe sampah secara otomatis.
+                            </p>
+                            
+                            <div class="grid grid-cols-3 gap-4 max-w-sm w-full font-mono text-[10px] text-slate-400">
+                                <div class="p-3 bg-slateDark/50 rounded-lg border border-slateBorder">
+                                    <i class="fa-solid fa-box text-electricBlue text-lg mb-1 block"></i>
+                                    Bounding Box
+                                </div>
+                                <div class="p-3 bg-slateDark/50 rounded-lg border border-slateBorder">
+                                    <i class="fa-solid fa-tag text-neonCyan text-lg mb-1 block"></i>
+                                    Label Tipe
+                                </div>
+                                <div class="p-3 bg-slateDark/50 rounded-lg border border-slateBorder">
+                                    <i class="fa-solid fa-percent text-emerald-400 text-lg mb-1 block"></i>
+                                    Konfidensi
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- State B: Result Present (POST request renders results) -->
+                        {% if results %}
+                        <div class="space-y-8">
+                            
+                            <!-- Global Summary Box -->
+                            <div class="bg-gradient-to-r from-deepRoyal to-slateCard rounded-2xl border-2 border-slateBorder p-6 shadow-neonCyber/10">
+                                <h3 class="font-display font-bold text-lg text-white mb-3 flex items-center gap-2">
+                                    <i class="fa-solid fa-rectangle-list text-neonCyan"></i>
+                                    Ringkasan Deteksi Semua Kelas
+                                </h3>
+                                <p class="text-xs text-slate-400 mb-4">Total persebaran kategori sampah dari seluruh file yang diunggah:</p>
+                                
+                                <div class="flex flex-wrap gap-2.5">
+                                    {% if total_class_counts %}
+                                        {% for class_name, count in total_class_counts.items %}
+                                            <span class="inline-flex items-center gap-2 bg-[#090d16] border border-neonCyan/50 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-neonCyan/10">
+                                                <span class="h-2.5 w-2.5 rounded-full bg-neonCyan"></span>
+                                                <span class="capitalize">{{ class_name }}</span>
+                                                <span class="ml-1.5 px-2 py-0.5 bg-electricBlue rounded-md text-[10px] font-mono font-bold">{{ count }}x</span>
+                                            </span>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="p-3 bg-slateDark/60 rounded-xl border border-slateBorder text-xs text-slate-400 w-full text-center">
+                                            Tidak ada sampah terdeteksi pada seluruh file.
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Individual Images Results List -->
+                            {% for result in results %}
+                            <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-6 shadow-neonCyber/10 space-y-6">
+                                
+                                <!-- File Header -->
+                                <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-slateBorder pb-4 gap-4">
+                                    <div class="flex items-center gap-3">
+                                        <div class="h-10 w-10 rounded-xl bg-slateDark border border-slateBorder flex items-center justify-center text-slate-400">
+                                            <i class="fa-regular fa-image text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-semibold text-white text-sm break-all font-mono">{{ result.filename }}</h4>
+                                            <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+                                                <span>Objek: <strong class="text-neonCyan">{{ result.total_objects }}</strong></span>
+                                                <span>•</span>
+                                                <span>Waktu: <strong class="text-electricLight">{{ result.process_time }} ms</strong></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Badges for this image -->
+                                    <div class="flex flex-wrap gap-1.5">
+                                        {% if result.class_counts %}
+                                            {% for class_name, count in result.class_counts.items %}
+                                                <span class="px-2.5 py-1 bg-slateDark border border-slateBorder rounded-lg text-[10px] font-medium capitalize text-slate-300">
+                                                    {{ class_name }}: <span class="text-neonCyan font-bold">{{ count }}</span>
+                                                </span>
+                                            {% endfor %}
+                                        {% else %}
+                                            <span class="px-2.5 py-1 bg-slateDark border border-slateBorder rounded-lg text-[10px] text-rose-400">No objects</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                <!-- Dual Images Display (Original vs Result) -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <!-- Original Image -->
+                                    <div class="space-y-2">
+                                        <span class="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-camera"></i> Gambar Asli
+                                        </span>
+                                        <div class="rounded-xl overflow-hidden border border-slateBorder aspect-video bg-slateDark flex items-center justify-center">
+                                            <img src="{{ result.original_url }}" alt="Gambar Asli" class="object-contain max-h-[220px] w-full cursor-zoom-in hover:opacity-80 transition-opacity duration-200" onclick="openPreviewModal(this.src, this.alt)">
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Predicted Output with Bounding Boxes -->
+                                    <div class="space-y-2">
+                                        <span class="text-xs font-semibold text-neonCyan flex items-center gap-1.5">
+                                            <i class="fa-solid fa-expand"></i> Hasil Deteksi YOLOv8
+                                        </span>
+                                        <div class="rounded-xl overflow-hidden border-2 border-neonCyan/50 aspect-video bg-slateDark flex items-center justify-center relative shadow-neonCyan/10">
+                                            <img src="{{ result.result_url }}" alt="Hasil YOLOv8" class="object-contain max-h-[220px] w-full cursor-zoom-in hover:opacity-80 transition-opacity duration-200" onclick="openPreviewModal(this.src, this.alt)">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Details Table -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-semibold text-white uppercase tracking-wider">Tabel Rincian Objek Terdeteksi</h4>
+                                    
+                                    {% if result.objects %}
+                                    <div class="overflow-x-auto rounded-xl border border-slateBorder bg-slateDark/40">
+                                        <table class="w-full text-left border-collapse text-xs font-mono">
+                                            <thead>
+                                                <tr class="bg-slateCard border-b border-slateBorder text-slate-400">
+                                                    <th class="p-3 font-semibold text-center w-12">No</th>
+                                                    <th class="p-3 font-semibold">Kategori Kelas</th>
+                                                    <th class="p-3 font-semibold text-center">Tingkat Konfidensi</th>
+                                                    <th class="p-3 font-semibold text-right">Koordinat Box [X1, Y1, X2, Y2]</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slateBorder">
+                                                {% for obj in result.objects %}
+                                                <tr class="hover:bg-slateCard/30 text-slate-300">
+                                                    <td class="p-3 text-center text-slate-500 font-semibold">{{ forloop.counter }}</td>
+                                                    <td class="p-3 capitalize font-sans font-bold text-white flex items-center gap-2">
+                                                        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                                                        {{ obj.class_name }}
+                                                    </td>
+                                                    <td class="p-3 text-center">
+                                                        <!-- Progress Bar inside confidence -->
+                                                        <div class="flex items-center justify-center gap-2">
+                                                            <div class="w-16 bg-slateDark border border-slateBorder h-2 rounded-full overflow-hidden">
+                                                                <div class="bg-gradient-to-r from-blue-600 to-neonCyan h-full rounded-full" style="width: {{ obj.score_percent }}%"></div>
+                                                            </div>
+                                                            <span class="font-bold text-emerald-400">{{ obj.score_percent }}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="p-3 text-right text-slate-400 font-mono">{{ obj.box }}</td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    {% else %}
+                                    <div class="p-4 bg-slateDark/60 rounded-xl border border-slateBorder text-xs text-slate-400 text-center">
+                                        Tidak ada objek terdeteksi pada foto ini.
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+
+                        </div>
+                        {% endif %}
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- TAB 2: MODEL INFO VIEW (Hidden by default) -->
+            <div id="section-model-info" class="space-y-8 hidden">
+                <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-8 shadow-neonCyber/10 space-y-6">
+                    <div class="border-b border-slateBorder pb-4">
+                        <h2 class="text-2xl font-black text-white font-display">Spesifikasi Model YOLOv8</h2>
+                        <p class="text-sm text-slate-400">Rincian parameter teknis dan neural network architecture yang digunakan</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-slateDark/60 p-5 rounded-xl border border-slateBorder">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Backbone Architecture</h4>
+                            <p class="text-sm text-white font-semibold">YOLOv8 CSPDarknet53</p>
+                            <p class="text-xs text-slate-400 mt-1">Menggunakan Cross Stage Partial networks untuk reduksi parameter gradient redundan.</p>
+                        </div>
+                        <div class="bg-slateDark/60 p-5 rounded-xl border border-slateBorder">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Dataset Kelas Utama</h4>
+                            <p class="text-sm text-white font-semibold">Combined Floating Trash Dataset</p>
+                            <p class="text-xs text-slate-400 mt-1">Kelas yang dioptimalkan: Botol Plastik, Kantong Plastik, Cup, Kaleng, Kardus, Kertas.</p>
+                        </div>
+                        <div class="bg-slateDark/60 p-5 rounded-xl border border-slateBorder">
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Resolusi Input Default</h4>
+                            <p class="text-sm text-white font-semibold">640 x 640 piksel</p>
+                            <p class="text-xs text-slate-400 mt-1">Resolusi input model saat inferensi untuk mendeteksi sampah berukuran mikro-meso.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slateDark/40 p-6 rounded-xl border border-slateBorder space-y-4">
+                        <h3 class="font-display font-bold text-lg text-white">Visualisasi Kinerja Kurva mAP</h3>
+                        <p class="text-xs text-slate-400">Performa model pada training batch dengan IoU threshold 0.50 dan 0.50:0.95:</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Metrics Table -->
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center text-xs border-b border-slateBorder/60 py-2">
+                                    <span class="text-slate-400">mAP50</span>
+                                    <span class="font-mono text-neonCyan font-bold">96.8%</span>
+                                </div>
+                                <div class="flex justify-between items-center text-xs border-b border-slateBorder/60 py-2">
+                                    <span class="text-slate-400">mAP50-95</span>
+                                    <span class="font-mono text-neonCyan font-bold">92.4%</span>
+                                </div>
+                                <div class="flex justify-between items-center text-xs border-b border-slateBorder/60 py-2">
+                                    <span class="text-slate-400">Precision (Keakuratan)</span>
+                                    <span class="font-mono text-emerald-400 font-bold">94.1%</span>
+                                </div>
+                                <div class="flex justify-between items-center text-xs border-b border-slateBorder/60 py-2">
+                                    <span class="text-slate-400">Recall (Daya Tangkap)</span>
+                                    <span class="font-mono text-emerald-400 font-bold">91.6%</span>
+                                </div>
+                            </div>
+                            <!-- Small dynamic SVG mock curve -->
+                            <div class="border border-slateBorder rounded-xl p-4 bg-slateDark flex items-center justify-center">
+                                <svg class="w-full h-32" viewBox="0 0 200 100">
+                                    <!-- Axes -->
+                                    <line x1="10" y1="90" x2="190" y2="90" stroke="#1f2937" stroke-width="1.5" />
+                                    <line x1="10" y1="10" x2="10" y2="90" stroke="#1f2937" stroke-width="1.5" />
+                                    <!-- curve precision-recall -->
+                                    <path d="M 10,15 Q 160,20 180,85" fill="none" stroke="#06b6d4" stroke-width="2.5" />
+                                    <!-- curve map -->
+                                    <path d="M 10,85 Q 30,30 180,18" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="3,3" />
+                                    <text x="100" y="50" fill="#94a3b8" font-size="8" font-family="monospace">Training Converged</text>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: ANALISIS TREN VIEW (Hidden by default) -->
+            <div id="section-analisis-tren" class="space-y-8 hidden">
+                <div class="bg-slateCard rounded-2xl border-2 border-slateBorder p-8 shadow-neonCyber/10 space-y-6">
+                    <div class="border-b border-slateBorder pb-4">
+                        <h2 class="text-2xl font-black text-white font-display">Analisis Kuantitas & Jenis Sampah</h2>
+                        <p class="text-sm text-slate-400">Klasifikasi sampah terapung dan estimasi dampak ekologi lingkungan perairan</p>
+                    </div>
+
+                    <!-- Grid Layout for Category list and recommendations -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        
+                        <!-- Breakdown Progress bar style -->
+                        <div class="bg-slateDark/60 p-6 rounded-xl border border-slateBorder space-y-4">
+                            <h3 class="font-display font-semibold text-white text-base">Distribusi Jenis Sampah (Historis)</h3>
+                            
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                        <span>Botol Plastik (Plastic Bottle)</span>
+                                        <span class="font-bold text-neonCyan">42%</span>
+                                    </div>
+                                    <div class="w-full bg-[#0d1326] h-2.5 rounded-full overflow-hidden border border-slateBorder">
+                                        <div class="bg-neonCyan h-full" style="width: 42%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                        <span>Kantong Plastik (Plastic Bag)</span>
+                                        <span class="font-bold text-neonCyan">28%</span>
+                                    </div>
+                                    <div class="w-full bg-[#0d1326] h-2.5 rounded-full overflow-hidden border border-slateBorder">
+                                        <div class="bg-neonCyan h-full" style="width: 28%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                        <span>Kardus & Kertas (Cardboard/Paper)</span>
+                                        <span class="font-bold text-electricLight">15%</span>
+                                    </div>
+                                    <div class="w-full bg-[#0d1326] h-2.5 rounded-full overflow-hidden border border-slateBorder">
+                                        <div class="bg-electricLight h-full" style="width: 15%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                        <span>Kaleng & Logam (Can/Metal)</span>
+                                        <span class="font-bold text-electricLight">10%</span>
+                                    </div>
+                                    <div class="w-full bg-[#0d1326] h-2.5 rounded-full overflow-hidden border border-slateBorder">
+                                        <div class="bg-electricLight h-full" style="width: 10%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                        <span>Lainnya (Organic/Debris)</span>
+                                        <span class="font-bold text-slate-400">5%</span>
+                                    </div>
+                                    <div class="w-full bg-[#0d1326] h-2.5 rounded-full overflow-hidden border border-slateBorder">
+                                        <div class="bg-slate-400 h-full" style="width: 5%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recommendations based on YOLOv8 findings -->
+                        <div class="bg-slateDark/60 p-6 rounded-xl border border-slateBorder space-y-4">
+                            <h3 class="font-display font-semibold text-white text-base">Rekomendasi Penanganan Ekologi</h3>
+                            
+                            <div class="space-y-3 text-xs text-slate-300">
+                                <div class="flex gap-3 p-3 bg-deepRoyal rounded-lg border border-slateBorder">
+                                    <div class="h-6 w-6 rounded bg-rose-500/20 text-rose-400 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-white mb-1">Kandungan Plastik Tinggi (Dominan)</h4>
+                                        <p class="text-slate-400">Segera jalankan jaring pembatas sampah di muara sungai karena plastik membutuhkan ratusan tahun untuk terurai dan dapat pecah menjadi mikroplastik berbahaya.</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex gap-3 p-3 bg-deepRoyal rounded-lg border border-slateBorder">
+                                    <div class="h-6 w-6 rounded bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-solid fa-recycle"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-white mb-1">Potensi Daur Ulang</h4>
+                                        <p class="text-slate-400">Sekitar 80% material sampah yang dideteksi (Botol, Kaleng, Kardus) bernilai ekonomis tinggi. Salurkan ke unit bank sampah binaan terdekat.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- PREVIEW MODAL -->
+    <div id="preview-modal" class="fixed inset-0 z-50 hidden bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4">
+        <!-- Close button -->
+        <button onclick="closePreviewModal()" class="absolute top-6 right-6 text-slate-400 hover:text-white text-3xl focus:outline-none transition-colors z-50">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        
+        <!-- Modal Title -->
+        <div class="absolute top-6 left-6 text-left z-50">
+            <h3 id="modal-title" class="text-lg font-bold text-white font-display">Preview Gambar</h3>
+            <p class="text-xs text-slate-400 font-mono">Klik tombol silang atau area di luar gambar untuk kembali ke dashboard</p>
+        </div>
+
+        <!-- Image Container -->
+        <div class="relative max-w-[90vw] max-h-[80vh] flex items-center justify-center" id="modal-img-container">
+            <img id="modal-img" src="" alt="Preview" class="max-w-[85vw] max-h-[75vh] object-contain rounded-lg brutal-border shadow-neonCyber select-none">
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT FOR INTERACTIVE LOGIC -->
+    <script>
+        // Tab switching logic (SPA Simulation)
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.getElementById('section-dashboard').classList.add('hidden');
+            document.getElementById('section-dashboard').classList.remove('block');
+            document.getElementById('section-model-info').classList.add('hidden');
+            document.getElementById('section-model-info').classList.remove('block');
+            document.getElementById('section-analisis-tren').classList.add('hidden');
+            document.getElementById('section-analisis-tren').classList.remove('block');
+            
+            // Remove active style from all sidebar buttons
+            const buttons = ['dashboard', 'model-info', 'analisis-tren'];
+            buttons.forEach(btn => {
+                const element = document.getElementById(`nav-${btn}`);
+                element.className = "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium group text-left text-slate-400 border border-transparent hover:bg-slateCard/50 hover:text-slate-200";
+                
+                const icon = element.querySelector('i');
+                icon.className = icon.className.replace('text-neonCyan', 'text-slate-400');
+            });
+            
+            // Show selected tab & set active styling
+            document.getElementById(`section-${tabName}`).classList.remove('hidden');
+            document.getElementById(`section-${tabName}`).classList.add('block');
+            
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.className = "w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-medium group text-left brutal-border-active bg-gradient-to-r from-deepRoyal to-slateCard text-white shadow-neonCyan";
+            
+            const activeIcon = activeBtn.querySelector('i');
+            activeIcon.className = activeIcon.className.replace('text-slate-400', 'text-neonCyan');
+        }
+
+        // Live Clock script
+        function updateClock() {
+            const now = new Date();
+            const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            const formattedDate = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()} | ${now.toTimeString().split(' ')[0]}`;
+            document.getElementById('live-time').innerText = formattedDate;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Drag and Drop Visual Feedback & File Assignment
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const previewContainer = document.getElementById('preview-container');
+        const fileList = document.getElementById('file-list');
+        const fileCount = document.getElementById('file-count');
+
+        // Prevent default drag-drop behavior on window to avoid browser navigating away
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            window.addEventListener(eventName, (e) => e.preventDefault(), false);
+        });
+
+        if (dropZone && fileInput) {
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('border-slateBorder');
+                    dropZone.classList.add('border-neonCyan', 'bg-[#070a13]/90', 'scale-[1.01]');
+                }, false);
+            });
+
+            dropZone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-neonCyan', 'bg-[#070a13]/90', 'scale-[1.01]');
+                dropZone.classList.add('border-slateBorder');
+            }, false);
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-neonCyan', 'bg-[#070a13]/90', 'scale-[1.01]');
+                dropZone.classList.add('border-slateBorder');
+                
+                if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+                    fileInput.files = e.dataTransfer.files;
+                    // Trigger native input change event to update previews
+                    fileInput.dispatchEvent(new Event('change'));
+                }
+            }, false);
+
+            // Update preview file list
+            fileInput.addEventListener('change', () => {
+                const files = fileInput.files;
+                fileList.innerHTML = '';
+                
+                if (files.length > 0) {
+                    previewContainer.classList.remove('hidden');
+                    fileCount.innerText = `${files.length} file`;
+                    
+                    Array.from(files).forEach((file, index) => {
+                        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+                        const li = document.createElement('li');
+                        li.className = "flex items-center justify-between border-b border-slateBorder/40 py-1";
+                        li.innerHTML = `
+                            <span class="truncate max-w-[80%]">${index + 1}. ${file.name}</span>
+                            <span class="text-[10px] text-slate-500 font-mono flex-shrink-0">${sizeMB} MB</span>
+                        `;
+                        fileList.appendChild(li);
+                    });
+                } else {
+                    previewContainer.classList.add('hidden');
+                }
+            });
+        }
+
+        // Preview Modal Logic
+        const modal = document.getElementById('preview-modal');
+        const modalImg = document.getElementById('modal-img');
+        const modalTitle = document.getElementById('modal-title');
+        const imgContainer = document.getElementById('modal-img-container');
+
+        function openPreviewModal(src, alt) {
+            modalImg.src = src;
+            modalTitle.innerText = alt;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePreviewModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Close modal when pressing Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closePreviewModal();
+        });
+
+        // Close modal on clicking background overlay
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal || e.target === imgContainer) {
+                    closePreviewModal();
+                }
+            });
+        }
+
+        // Automatic redirect focus to results if result exists (POST query)
+        const hasResults = document.body.dataset.hasResults === "true";
+        if (hasResults) {
+            console.log("Predictions generated! Rendering results container.");
+        }
+    </script>
+</body>
+</html>

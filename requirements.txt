@@ -1,2 +1,5 @@
 Django==6.0.5
 gunicorn
+Pillow
+ultralytics
+opencv-python

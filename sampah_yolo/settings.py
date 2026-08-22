@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-=!fd!yzj6fiiai1$z)(tk=)u!^*l_%m*+4(1@h%4(zx*7)r))*
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['web-yolov8-sampah.onrender.com', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -119,5 +119,18 @@ STATIC_URL = 'static/'
 
 import os
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+# Deteksi apakah aplikasi berjalan di Render atau di komputer lokal
+IS_RENDER = 'RENDER' in os.environ
+
+if IS_RENDER:
+    # Jika di Render, arahkan folder media ke /tmp agar aman dan tidak error 502
+    MEDIA_ROOT = os.path.join('/tmp', 'media')
+else:
+    # Jika di komputer lokal (Laptop Anda), gunakan folder media seperti biasa
+    MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+MEDIA_URL = '/media/'
+
+CSRF_TRUSTED_ORIGINS = [
+    'https://harpist-fiddling-outthink.ngrok-free.dev',
+]
